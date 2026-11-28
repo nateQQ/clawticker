@@ -13,6 +13,8 @@ void settings_load() {
     cfg.port = prefs.getUShort("port", 8787);
     cfg.brightness = min<uint8_t>(prefs.getUChar("bright", 2), 3);
     cfg.display = prefs.getUChar("disp", 255);
+    cfg.sound = prefs.getBool("snd", true);
+    cfg.volume = min<uint8_t>(prefs.getUChar("vol", 75), 100);
     prefs.end();
 }
 
@@ -24,6 +26,8 @@ void settings_save() {
     prefs.putUShort("port", cfg.port);
     prefs.putUChar("bright", cfg.brightness);
     prefs.putUChar("disp", cfg.display);
+    prefs.putBool("snd", cfg.sound);
+    prefs.putUChar("vol", cfg.volume);
     prefs.end();
 }
 

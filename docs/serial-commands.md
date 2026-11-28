@@ -13,7 +13,11 @@ Connect with any serial monitor at **115200 baud** (for example `pio device moni
 | `next` | Go to the next screen |
 | `settings` | Open or close Settings |
 | `tap <x> <y>` | Send a synthetic tap at screen coordinates (320x240) |
-| `alert claude` / `alert codex` | Show the Finished screen |
+| `alert claude` / `alert codex` | Show the Finished screen (plays the finished sound if Sound is on) |
+| `sound` | Print the sound setting and volume |
+| `sound on` / `sound off` | Turn the start-up and finished sounds on or off (same as Settings > Sound) |
+| `sound vol <0-100>` | Codec volume, saved. Default 75 |
+| `sound test [boot\|done\|tone]` | Play a sound now even if Sound is off. `tone` is a continuous 1 kHz test tone, handy when checking that a speaker is wired correctly |
 | `shot` | Dump the current screen as raw RGB565 (used by `tools/shot.py`) |
 | `perf` | Worst-case loop time, UI tick time and poll time since the last call |
 

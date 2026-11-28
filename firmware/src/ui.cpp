@@ -6,6 +6,7 @@
 #include "icons.h"
 #include "net.h"
 #include "pins.h"
+#include "audio.h"
 #include "settings.h"
 #include "sprites.h"
 
@@ -585,6 +586,7 @@ static void show_alert(const char *kind) {
     player_set(alertPlayer, sprite_index("dance_bounce"));
     hw_set_brightness(255);
     show(S_ALERT);
+    audio_done();
 }
 
 static void dismiss_alert() {
@@ -596,7 +598,7 @@ void ui_test_alert(const char *kind) { show_alert(kind); }
 
 // ---- Settings -------------------------------------------------------------
 
-static lv_obj_t *bright_val, *display_val, *host_val, *reset_lbl;
+static lv_obj_t *bright_val, *display_val, *sound_val, *host_val, *reset_lbl;
 
 static lv_obj_t *pill(lv_obj_t *parent, int x, int y, int w, const char *txt, lv_obj_t **out) {
     lv_obj_t *p = box(parent, x, y, w, 30, K_TRACK, LV_RADIUS_CIRCLE);
@@ -624,6 +626,12 @@ static void on_display(lv_event_t *) {
     net_poll_now();
 }
 
+static void on_sound(lv_event_t *) {
+    cfg.sound = !cfg.sound;
+    settings_save();
+    if (cfg.sound) audio_test("done");   // confirm with the sound it just turned on
+}
+
 static void on_reset(lv_event_t *) {
     if (millis() < confirmResetUntil) {
         settings_clear_wifi();
@@ -639,24 +647,29 @@ static void setting_row(lv_obj_t *s, int y, const char *name) {
 
 static void build_settings() {
     lv_obj_t *s = scr[S_SETTINGS];
-    setting_row(s, 54, "Brightness");
-    lv_obj_t *minus = pill(s, 200, 54, 34, "-", nullptr);
-    lv_obj_t *plus = pill(s, 278, 54, 34, "+", nullptr);
+    // five rows, 36 px apart
+    setting_row(s, 46, "Brightness");
+    lv_obj_t *minus = pill(s, 200, 46, 34, "-", nullptr);
+    lv_obj_t *plus = pill(s, 278, 46, 34, "+", nullptr);
     lv_obj_t *mid = label(s, &inter_14, K_FG, "");
     bright_val = mid;
-    lv_obj_set_pos(mid, 242, 61);
+    lv_obj_set_pos(mid, 242, 53);
     for (lv_obj_t *b : {minus, plus}) lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(minus, on_bright, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
     lv_obj_add_event_cb(plus, on_bright, LV_EVENT_CLICKED, (void *)(intptr_t)1);
 
-    setting_row(s, 94, "Display");
-    lv_obj_t *dp = pill(s, 174, 94, 138, "", &display_val);
+    setting_row(s, 82, "Display");
+    lv_obj_t *dp = pill(s, 174, 82, 138, "", &display_val);
     lv_obj_add_flag(dp, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(dp, on_display, LV_EVENT_CLICKED, nullptr);
-    setting_row(s, 134, "Computer");
-    pill(s, 154, 134, 158, "", &host_val);
-    setting_row(s, 174, "Wi-Fi");
-    lv_obj_t *rp = pill(s, 182, 174, 130, "Reset setup", &reset_lbl);
+    setting_row(s, 118, "Sound");
+    lv_obj_t *sp = pill(s, 232, 118, 80, "", &sound_val);
+    lv_obj_add_flag(sp, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(sp, on_sound, LV_EVENT_CLICKED, nullptr);
+    setting_row(s, 154, "Computer");
+    pill(s, 154, 154, 158, "", &host_val);
+    setting_row(s, 190, "Wi-Fi");
+    lv_obj_t *rp = pill(s, 182, 190, 130, "Reset setup", &reset_lbl);
     lv_obj_add_flag(rp, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(rp, on_reset, LV_EVENT_CLICKED, nullptr);
 }
@@ -665,10 +678,12 @@ static void update_settings(const Data &d, bool have) {
     char buf[40];
     snprintf(buf, sizeof(buf), "%d/4", cfg.brightness + 1);
     set_text(bright_val, buf);
-    lv_obj_set_pos(bright_val, 256 - lv_obj_get_width(bright_val) / 2, 61);
+    lv_obj_set_pos(bright_val, 256 - lv_obj_get_width(bright_val) / 2, 53);
     if (have) lastMulti = d.multi;
     set_text(display_val, lastMulti ? "Claude + Codex" : "Claude only");
     lv_obj_center(display_val);
+    set_text(sound_val, cfg.sound ? "On" : "Off");
+    lv_obj_center(sound_val);
     snprintf(buf, sizeof(buf), "%s:%u", cfg.host.c_str(), cfg.port);
     set_text(host_val, buf);
     lv_obj_center(host_val);

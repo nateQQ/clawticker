@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sound: start-up sound and "agent finished" sound through the board's speaker port. Settings > Sound toggles them, serial `sound on|off|vol|test` controls the rest. Sounds are synthesised notes defined in `firmware/src/audio.cpp`, no audio files.
+
 ## 1.0.0 - 2026-11-18
 
 First public release.

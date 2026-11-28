@@ -36,7 +36,7 @@ CoinGecko ───────────────────────�
 | **Coin** | A table of 1 to 4 coins: symbol, price, 24h change. Default is BTC |
 | **Splash** | An animated pixel creature that changes mood with your usage: relaxed, busy, startled when the session is nearly full, asleep with no data |
 | **Finished** | When a Claude Code or Codex turn ends, the board lights up with "Your turn". Tap to dismiss, or it closes by itself after 6 seconds. No hooks to set up, it is detected from the tools' local session logs |
-| **Settings** | Brightness, Display mode, computer address, reset Wi-Fi setup |
+| **Settings** | Brightness, Display mode, Sound on/off, computer address, reset Wi-Fi setup |
 
 <p>
   <img src="docs/screenshots/claude.png" width="240" alt="Claude only">
@@ -121,6 +121,7 @@ Done. Move the board to your desk.
 - **Settings**
   - *Brightness*: `-` and `+`.
   - *Display*: tap to switch between **Claude only** and **Claude + Codex**. The board remembers it.
+  - *Sound*: tap to turn the start-up sound and the "agent finished" sound on or off. Needs a small speaker on the board's 2-pin speaker port. Volume is set over serial (`sound vol 0-100`).
   - *Computer*: shows the address the board polls.
   - *Reset setup*: tap twice to erase Wi-Fi and computer settings and open the setup page again. Your logo is kept.
 - **Hold BOOT for 5 seconds** at any time to erase Wi-Fi settings, for example if you moved house or the touch screen is not responding.

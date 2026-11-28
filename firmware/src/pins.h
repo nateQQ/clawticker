@@ -15,3 +15,15 @@
 
 #define SCREEN_W 320
 #define SCREEN_H 240
+
+// Audio: ES8311 codec + FM8002E power amp into the 2-pin speaker port.
+// Pin table from the LCD wiki manual for the E32C28P module. The wiki labels
+// IO6/IO8 from the codec's side: the ESP transmits on IO8 and receives on IO6.
+#define SND_I2S_MCLK   4
+#define SND_I2S_BCLK   5
+#define SND_I2S_WS     7
+#define SND_I2S_DOUT   8
+#define SND_I2S_DIN    6
+#define SND_PA_PIN     1      // amp enable, active LOW
+#define SND_ES8311_ADDR 0x18
+#define SND_SAMPLE_RATE 44100

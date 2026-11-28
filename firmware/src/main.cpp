@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include "audio.h"
 #include "hw.h"
 #include "net.h"
 #include "portal.h"
@@ -51,12 +52,25 @@ static void handle_command(String line) {
         ui_toggle_settings();
     } else if (line.startsWith("alert")) {
         ui_test_alert(line.length() > 6 ? line.substring(6).c_str() : "claude");
+    } else if (line.startsWith("sound")) {
+        String arg = line.length() > 6 ? line.substring(6) : "";
+        arg.trim();
+        if (arg == "on" || arg == "off") {
+            cfg.sound = arg == "on";
+            settings_save();
+        } else if (arg.startsWith("vol ")) {
+            audio_set_volume(arg.substring(4).toInt());
+        } else if (arg.startsWith("test")) {
+            String which = arg.length() > 5 ? arg.substring(5) : "done";
+            if (!audio_test(which.c_str())) Serial.println("sound: codec not ready (no speaker or I2C problem)");
+        }
+        Serial.printf("sound=%s volume=%u\n", cfg.sound ? "on" : "off", cfg.volume);
     } else if (line == "next") {
         ui_next_screen();
     } else if (line == "reset") {
         ESP.restart();
     } else if (line.length()) {
-        Serial.println("commands: status | wifi <ssid>|<password> | host <ip> | port <n> | reset");
+        Serial.println("commands: status | wifi <ssid>|<password> | host <ip> | port <n> | sound on|off|vol <0-100>|test [boot|done|tone] | reset");
     }
 }
 
@@ -73,9 +87,11 @@ void setup() {
     Serial.begin(115200);
     settings_load();
     hw_init();
+    audio_init();
     ui_init();
     if (!settings_has_wifi()) portal_run();
     net_start();
+    audio_boot();
 }
 
 void loop() {

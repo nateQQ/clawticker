@@ -5,6 +5,8 @@ struct Settings {
     String ssid, pass, host;
     uint16_t port = 8787;
     uint8_t brightness = 2;      // index into BRIGHTNESS_LEVELS
+    bool sound = true;           // start-up and agent-finished sounds
+    uint8_t volume = 75;         // codec volume 0..100
     uint8_t display = 255;       // 0 = Claude only, 1 = Claude + Codex, 255 = follow the computer's config
 };
 
