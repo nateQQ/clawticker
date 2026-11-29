@@ -31,6 +31,53 @@ static void parse(const String &body) {
         k.price = c["p"] | 0.0;
         k.change24h = c["c"] | 0.0f;
     }
+    JsonObjectConst c = doc["cal"].as<JsonObjectConst>();
+    if (!c.isNull()) {
+        Calendar &k = d.cal;
+        k.has = true;
+        k.lunarDay = c["ld"] | 0;
+        k.lunarMonth = c["lm"] | 0;
+        k.leap = (c["ll"] | 0) != 0;
+        strlcpy(k.canChi, c["cc"] | "", sizeof(k.canChi));
+        strlcpy(k.loc, c["loc"] | "", sizeof(k.loc));
+        k.toFullMoon = c["rm"] | -1;
+        k.toTet = c["tet"] | -1;
+        k.aqi = c["aq"] | -1;
+        JsonObjectConst w = c["wt"].as<JsonObjectConst>();
+        if (!w.isNull()) {
+            k.hasWeather = true;
+            k.temp = w["t"] | 0;
+            k.feels = w["f"] | 0;
+            k.hi = w["hi"] | 0;
+            k.lo = w["lo"] | 0;
+            k.humidity = w["h"] | 0;
+            k.rain = w["r"] | 0;
+            k.icon = w["c"] | 2;
+            for (JsonVariantConst day : w["d"].as<JsonArrayConst>()) {
+                if (k.dayCount >= 2) break;
+                k.days[k.dayCount].icon = day[0] | 2;
+                k.days[k.dayCount].hi = day[1] | 0;
+                k.days[k.dayCount].lo = day[2] | 0;
+                k.dayCount++;
+            }
+        }
+    }
+    JsonObjectConst b = doc["bm"].as<JsonObjectConst>();
+    if (!b.isNull()) {
+        Printer &k = d.bm;
+        k.has = true;
+        k.online = (b["ok"] | 0) != 0;
+        strlcpy(k.state, b["st"] | "", sizeof(k.state));
+        strlcpy(k.name, b["name"] | "", sizeof(k.name));
+        k.percent = b["pct"] | 0;
+        k.minutesLeft = b["eta"] | -1;
+        k.layer = b["ly"] | 0;
+        k.layers = b["lt"] | 0;
+        k.nozzle = b["nz"] | 0.0f;
+        k.nozzleTarget = b["nzt"] | 0.0f;
+        k.bed = b["bed"] | 0.0f;
+        k.bedTarget = b["bedt"] | 0.0f;
+    }
     d.alertId = doc["al"]["i"] | 0;
     strlcpy(d.alertKind, doc["al"]["k"] | "", sizeof(d.alertKind));
     d.localTime = doc["t"] | 0;

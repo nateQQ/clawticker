@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Optional modules, off by default, switched on with `modules = calendar,bambu` in the daemon config. A module screen only appears on the board while its module is on.
+  - **Calendar**: date, Vietnamese lunar date, full moon and Tet countdown, weather with 2-day forecast, air quality (Open-Meteo, no key). New payload block `cal`.
+  - **Printer**: Bambu Lab status over the LAN (MQTT, no Bambu account, stdlib client in `daemon/modules/mqtt_lite.py`), plus a "Print finished" / "Print failed" screen. New payload block `bm`.
+
 - Sound: start-up sound and "agent finished" sound through the board's speaker port. Settings > Sound toggles them, serial `sound on|off|vol|test` controls the rest. Sounds are synthesised notes defined in `firmware/src/audio.cpp`, no audio files.
 
 ## 1.0.0 - 2026-11-18

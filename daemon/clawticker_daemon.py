@@ -18,6 +18,7 @@ import claude_usage  # noqa: E402
 import codex_usage   # noqa: E402
 import coins as coins_mod  # noqa: E402
 import agent_events  # noqa: E402
+import modules  # noqa: E402
 
 CONFIG_PATH = os.path.expanduser(os.environ.get("CLAWTICKER_CONFIG", "~/.config/clawticker/config"))
 DEFAULTS = {
@@ -26,6 +27,7 @@ DEFAULTS = {
     "coins": "bitcoin:BTC",
     "vs": "usd",
     "claude_config_dir": "",                   # empty = default account (~/.claude)
+    "modules": "",                             # optional screens: calendar, bambu (see config.example)
 }
 AI_INTERVAL = 120      # seconds between Claude probes (each is a 1-token request)
 CODEX_INTERVAL = 30    # local file read, cheap
@@ -48,7 +50,7 @@ def read_config(path=CONFIG_PATH):
     return cfg
 
 
-def build_payload(cfg, claude_card, codex_card, coin_rows, alert=None, now=None):
+def build_payload(cfg, claude_card, codex_card, coin_rows, alert=None, now=None, mods=None):
     """Assemble the JSON the firmware reads. Schema is documented in docs/payload.md."""
     now = time.time() if now is None else now
     cards = []
@@ -67,7 +69,24 @@ def build_payload(cfg, claude_card, codex_card, coin_rows, alert=None, now=None)
     }
     if alert:
         payload["al"] = {"i": alert["i"], "k": alert["k"]}
+    for mod in (mods if mods is not None else loaded_modules(cfg)):
+        mod.add_fields(payload, cfg)
     return payload
+
+
+_loaded = {}
+
+
+def loaded_modules(cfg):
+    """Modules switched on in the config (re-read every request, so editing the config needs no restart)."""
+    mods = []
+    for name in modules.enabled(cfg):
+        if name not in _loaded:
+            _loaded[name] = modules.load(name)
+            if hasattr(_loaded[name], "start"):
+                _loaded[name].start(cfg)
+        mods.append(_loaded[name])
+    return mods
 
 
 class State:

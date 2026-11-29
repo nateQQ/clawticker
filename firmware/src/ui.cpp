@@ -28,8 +28,8 @@ static uint8_t logoPixels[LOGO_BYTES];
 static lv_image_dsc_t logoDsc;
 static bool hasLogo = false;
 
-enum Screen { S_AI, S_COIN, S_SPLASH, S_SETTINGS, S_ALERT, S_COUNT };
-static const int CONTENT_SCREENS = 3;
+enum Screen { S_AI, S_COIN, S_CAL, S_BAMBU, S_SPLASH, S_SETTINGS, S_ALERT, S_COUNT };   // rotation order of the first five
+static const int CONTENT_SCREENS = 5;
 static const int SESSION_MIN = 300, WEEK_MIN = 10080;   // window lengths, for the pace marker
 
 static lv_obj_t *scr[S_COUNT];
@@ -228,6 +228,13 @@ static lv_obj_t *make_screen(Screen id, const char *title) {
     return s;
 }
 
+// Module screens only exist while the daemon sends their block (modules = ... in its config).
+static bool screen_visible(Screen s, const Data &d, bool have) {
+    if (s == S_CAL) return have && d.cal.has;
+    if (s == S_BAMBU) return have && d.bm.has;
+    return true;
+}
+
 static void refresh_chrome(Screen id, const Data &d, bool have) {
     Chrome &c = chrome[id];
     if (have && d.localTime) {
@@ -245,8 +252,17 @@ static void refresh_chrome(Screen id, const Data &d, bool have) {
     set_color(c.status, fresh ? K_ACCENT : K_DIM);
     if (fresh) lv_obj_remove_flag(c.statusIcon, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(c.statusIcon, LV_OBJ_FLAG_HIDDEN);
-    for (int i = 0; i < CONTENT_SCREENS; i++)
-        lv_obj_set_style_bg_color(c.dots[i], COL(id != S_SETTINGS && i == (int)id ? K_ACCENT : K_BORDER), 0);
+    int shown = 0, rank = -1;
+    for (int i = 0; i < CONTENT_SCREENS; i++) {
+        if (!screen_visible((Screen)i, d, have)) continue;
+        if (i == (int)id) rank = shown;
+        shown++;
+    }
+    for (int i = 0; i < CONTENT_SCREENS; i++) {
+        if (i < shown) lv_obj_remove_flag(c.dots[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(c.dots[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(c.dots[i], COL(id != S_SETTINGS && i == rank ? K_ACCENT : K_BORDER), 0);
+    }
 }
 
 // ---- AI usage screen ------------------------------------------------------
@@ -445,6 +461,338 @@ static void update_coin(const Data &d, bool have) {
     }
 }
 
+// ---- Weather icons --------------------------------------------------------
+// Drawn from plain shapes so they scale and need no image assets.
+
+static const uint32_t K_SUN = 0xF5C542, K_CLOUD = 0xB8BCC4, K_RAIN = 0x5AA9FF, K_FOG = 0x8A8F98;
+
+static lv_obj_t *shape(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color, int radius) {
+    return box(parent, x, y, w, h, color, radius);
+}
+
+static void draw_cloud(lv_obj_t *c, int s, int ox, int oy, uint32_t col) {   // fits in s x (0.6 s)
+    shape(c, ox + s * 8 / 100, oy + s * 22 / 100, s * 36 / 100, s * 36 / 100, col, LV_RADIUS_CIRCLE);
+    shape(c, ox + s * 28 / 100, oy + s * 6 / 100, s * 44 / 100, s * 44 / 100, col, LV_RADIUS_CIRCLE);
+    shape(c, ox + s * 54 / 100, oy + s * 24 / 100, s * 34 / 100, s * 34 / 100, col, LV_RADIUS_CIRCLE);
+    shape(c, ox + s * 18 / 100, oy + s * 36 / 100, s * 62 / 100, s * 22 / 100, col, s / 10);
+}
+
+static void draw_weather(lv_obj_t *c, int icon, int s) {
+    lv_obj_clean(c);
+    switch (icon) {
+        case 0:   // clear: sun with a halo
+            shape(c, s * 12 / 100, s * 12 / 100, s * 76 / 100, s * 76 / 100, mix(K_BG, K_SUN, 70), LV_RADIUS_CIRCLE);
+            shape(c, s * 24 / 100, s * 24 / 100, s * 52 / 100, s * 52 / 100, K_SUN, LV_RADIUS_CIRCLE);
+            break;
+        case 1:   // partly cloudy: sun behind a cloud
+            shape(c, s * 46 / 100, s * 2 / 100, s * 40 / 100, s * 40 / 100, K_SUN, LV_RADIUS_CIRCLE);
+            draw_cloud(c, s, 0, s * 22 / 100, K_CLOUD);
+            break;
+        case 3:   // fog: three bars
+            for (int i = 0; i < 3; i++) shape(c, s * (10 + (i == 1 ? 10 : 0)) / 100, s * (24 + i * 20) / 100, s * 70 / 100, max(2, s / 12), K_FOG, 2);
+            break;
+        case 4:   // rain: cloud and drops
+            draw_cloud(c, s, 0, 0, K_CLOUD);
+            for (int i = 0; i < 3; i++) shape(c, s * (22 + i * 20) / 100, s * 66 / 100, max(2, s / 14), s * 20 / 100, K_RAIN, 2);
+            break;
+        case 5: {   // storm: dark cloud and a bolt
+            draw_cloud(c, s, 0, 0, mix(K_CLOUD, K_BG, 90));
+            shape(c, s * 44 / 100, s * 58 / 100, s * 14 / 100, s * 18 / 100, K_SUN, 1);
+            shape(c, s * 38 / 100, s * 72 / 100, s * 14 / 100, s * 18 / 100, K_SUN, 1);
+            break;
+        }
+        case 6:   // snow: cloud and flakes
+            draw_cloud(c, s, 0, 0, K_CLOUD);
+            for (int i = 0; i < 3; i++) shape(c, s * (22 + i * 20) / 100, s * (70 + (i == 1 ? 8 : 0)) / 100, max(3, s / 10), max(3, s / 10), K_FG, LV_RADIUS_CIRCLE);
+            break;
+        default:   // cloudy
+            draw_cloud(c, s, 0, s * 12 / 100, K_CLOUD);
+            break;
+    }
+}
+
+struct WxIcon { lv_obj_t *root; int icon = -1, size; };
+static WxIcon wxIcon(lv_obj_t *parent, int x, int y, int size) {
+    WxIcon w;
+    w.size = size;
+    w.root = lv_obj_create(parent);
+    lv_obj_remove_style_all(w.root);
+    lv_obj_set_pos(w.root, x, y);
+    lv_obj_set_size(w.root, size, size);
+    lv_obj_remove_flag(w.root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(w.root, LV_OBJ_FLAG_SCROLLABLE);
+    return w;
+}
+static void wx_set(WxIcon &w, int icon) {
+    if (w.icon == icon) return;
+    w.icon = icon;
+    draw_weather(w.root, icon, w.size);
+}
+
+// ---- Calendar screen (module "calendar") -------------------------------------
+
+static lv_obj_t *card(lv_obj_t *parent, int x, int y, int w, int h) {
+    lv_obj_t *c = lv_obj_create(parent);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_pos(c, x, y);
+    lv_obj_set_size(c, w, h);
+    lv_obj_set_style_border_color(c, COL(K_BORDER), 0);
+    lv_obj_set_style_border_width(c, 1, 0);
+    lv_obj_set_style_radius(c, 10, 0);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    return c;
+}
+
+// Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+static void civil_from_days(int32_t z, int &y, int &m, int &d) {
+    z += 719468;
+    int32_t era = (z >= 0 ? z : z - 146096) / 146097;
+    uint32_t doe = z - era * 146097;
+    uint32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    y = yoe + era * 400;
+    uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    uint32_t mp = (5 * doy + 2) / 153;
+    d = doy - (153 * mp + 2) / 5 + 1;
+    m = mp < 10 ? mp + 3 : mp - 9;
+    if (m <= 2) y++;
+}
+
+static const char *WEEKDAYS[] = {"Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"};   // 1970-01-01 was a Thursday
+static const char *MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+
+static struct {
+    WxIcon now, day[2];
+    lv_obj_t *temp, *place, *feels, *range, *dayTxt[2];
+    lv_obj_t *date, *lunar, *rmNum, *tetNum, *aqNum, *aqCat, *aqMark, *noWx, *aqBar;
+    lv_obj_t *wxCard, *dayCard, *moonCard, *aqCard;
+} cal;
+
+static const int AQI_SEG[5] = {50, 50, 50, 50, 100};   // good, moderate, USG, unhealthy, very unhealthy+
+static const uint32_t AQI_COL[5] = {0x5FC85A, 0xF5C542, 0xF28A2E, 0xE63329, 0x9B4DCA};
+static const int AQI_MAX = 300, AQI_BAR_X = 134, AQI_BAR_W = 158;
+
+static void aqi_category(int aqi, const char **name, uint32_t *col) {
+    int i = aqi <= 50 ? 0 : aqi <= 100 ? 1 : aqi <= 150 ? 2 : aqi <= 200 ? 3 : 4;
+    static const char *N[] = {"Good", "Moderate", "Sensitive", "Unhealthy", "Very bad"};
+    *name = N[i];
+    *col = AQI_COL[i];
+}
+
+static void build_calendar() {
+    lv_obj_t *s = scr[S_CAL];
+    // weather
+    cal.wxCard = card(s, 8, 52, 304, 62);
+    lv_obj_t *w = cal.wxCard;
+    cal.now = wxIcon(w, 10, 14, 34);
+    cal.temp = label(w, &inter_32, K_FG);
+    lv_obj_set_pos(cal.temp, 50, 8);
+    cal.place = label(w, &inter_12, K_DIM);
+    cal.feels = label(w, &inter_14, K_FG);
+    cal.range = label(w, &inter_12, K_DIM);
+    lv_obj_set_pos(cal.place, 118, 6);
+    lv_obj_set_pos(cal.feels, 118, 21);
+    lv_obj_set_pos(cal.range, 118, 40);
+    for (int i = 0; i < 2; i++) {
+        cal.day[i] = wxIcon(w, 226 + i * 40, 6, 26);
+        cal.dayTxt[i] = label(w, &inter_12, K_DIM);
+    }
+    cal.noWx = label(s, &inter_14, K_DIM, "No weather data yet");
+    lv_obj_set_pos(cal.noWx, 20, 76);
+    // date + lunar
+    cal.dayCard = card(s, 8, 120, 148, 48);
+    cal.date = label(cal.dayCard, &inter_16, K_FG);
+    lv_obj_set_pos(cal.date, 10, 5);
+    cal.lunar = label(cal.dayCard, &inter_12, K_DIM);
+    lv_obj_set_pos(cal.lunar, 10, 27);
+    // countdowns
+    cal.moonCard = card(s, 164, 120, 148, 48);
+    const char *heads[2] = {"Full moon", "Tet"};
+    lv_obj_t **nums[2] = {&cal.rmNum, &cal.tetNum};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *h = label(cal.moonCard, &inter_12, K_DIM, heads[i]);
+        lv_obj_set_pos(h, 10 + i * 72, 5);
+        *nums[i] = label(cal.moonCard, &inter_18, K_FG);
+        lv_obj_set_pos(*nums[i], 10 + i * 72, 21);
+    }
+    // air quality
+    cal.aqCard = card(s, 8, 174, 304, 32);
+    cal.aqNum = label(cal.aqCard, &inter_16, K_FG);
+    lv_obj_set_pos(cal.aqNum, 10, 5);
+    cal.aqCat = label(cal.aqCard, &inter_12, K_DIM);
+    lv_obj_set_pos(cal.aqCat, 62, 8);
+    int x = 0;
+    cal.aqBar = lv_obj_create(cal.aqCard);
+    lv_obj_remove_style_all(cal.aqBar);
+    lv_obj_set_pos(cal.aqBar, AQI_BAR_X, 12);
+    lv_obj_set_size(cal.aqBar, AQI_BAR_W, 6);
+    for (int i = 0; i < 5; i++) {
+        int w2 = AQI_BAR_W * AQI_SEG[i] / AQI_MAX;
+        box(cal.aqBar, x, 0, max(w2 - 1, 1), 6, AQI_COL[i], 2);
+        x += w2;
+    }
+    cal.aqMark = box(cal.aqCard, 0, 7, 2, 16, K_FG);
+}
+
+static void update_calendar(const Data &d, bool have) {
+    bool live = have && d.cal.has;
+    for (lv_obj_t *o : {cal.wxCard, cal.dayCard, cal.moonCard, cal.aqCard}) {
+        if (live) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (!live) { lv_obj_add_flag(cal.noWx, LV_OBJ_FLAG_HIDDEN); return; }
+    const Calendar &c = d.cal;
+    char buf[48];
+
+    if (c.hasWeather) {
+        lv_obj_add_flag(cal.noWx, LV_OBJ_FLAG_HIDDEN);
+        wx_set(cal.now, c.icon);
+        snprintf(buf, sizeof(buf), "%dC", c.temp);
+        set_text(cal.temp, buf);
+        set_text(cal.place, c.loc);
+        snprintf(buf, sizeof(buf), "Feels %dC", c.feels);
+        set_text(cal.feels, buf);
+        snprintf(buf, sizeof(buf), "H%d L%d  Rain %d%%", c.hi, c.lo, c.rain);
+        set_text(cal.range, buf);
+        for (int i = 0; i < 2; i++) {
+            bool shown = i < c.dayCount;
+            for (lv_obj_t *o : {cal.day[i].root, cal.dayTxt[i]}) {
+                if (shown) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+            }
+            if (!shown) continue;
+            wx_set(cal.day[i], c.days[i].icon);
+            snprintf(buf, sizeof(buf), "%d/%d", c.days[i].hi, c.days[i].lo);
+            set_text(cal.dayTxt[i], buf);
+            lv_obj_update_layout(cal.dayTxt[i]);
+            lv_obj_set_pos(cal.dayTxt[i], 226 + i * 40 + 13 - lv_obj_get_width(cal.dayTxt[i]) / 2, 36);
+        }
+    } else {
+        lv_obj_add_flag(cal.wxCard, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(cal.noWx, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    // gregorian date from the computer's clock, advanced by the time since the last poll
+    uint32_t t = d.localTime + (millis() - d.receivedAt) / 1000;
+    int y, m, day;
+    civil_from_days(t / 86400, y, m, day);
+    snprintf(buf, sizeof(buf), "%s %d %s", WEEKDAYS[(t / 86400) % 7], day, MONTHS[m - 1]);
+    set_text(cal.date, buf);
+    snprintf(buf, sizeof(buf), "Lunar %d/%d%s  %s", c.lunarDay, c.lunarMonth, c.leap ? " leap" : "", c.canChi);
+    set_text(cal.lunar, buf);
+    snprintf(buf, sizeof(buf), c.toFullMoon < 0 ? "--" : c.toFullMoon == 0 ? "Today" : "%dd", c.toFullMoon);
+    set_text(cal.rmNum, buf);
+    snprintf(buf, sizeof(buf), c.toTet < 0 ? "--" : c.toTet == 0 ? "Today" : "%dd", c.toTet);
+    set_text(cal.tetNum, buf);
+
+    if (c.aqi >= 0) {
+        const char *name;
+        uint32_t col;
+        aqi_category(c.aqi, &name, &col);
+        snprintf(buf, sizeof(buf), "AQI %d", c.aqi);
+        set_text(cal.aqNum, buf);
+        set_text(cal.aqCat, name);
+        set_color(cal.aqCat, col);
+        lv_obj_remove_flag(cal.aqMark, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_x(cal.aqMark, AQI_BAR_X + min((int)c.aqi, AQI_MAX) * (AQI_BAR_W - 2) / AQI_MAX);
+    } else {
+        set_text(cal.aqNum, "AQI --");
+        set_text(cal.aqCat, "");
+        lv_obj_add_flag(cal.aqMark, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_pos(cal.aqCat, 70 + 0, 8);
+}
+
+// ---- Printer screen (module "bambu") ------------------------------------------
+
+static struct {
+    lv_obj_t *card, *name, *state, *pct, *track, *fill, *left, *done, *layer, *nozzle, *bed, *empty;
+} pr;
+static const int PR_TRACK_W = 280;
+
+static void build_printer() {
+    lv_obj_t *s = scr[S_BAMBU];
+    pr.card = card(s, 8, 52, 304, 154);
+    lv_obj_t *c = pr.card;
+    pr.name = label(c, &inter_16, K_FG);
+    lv_obj_set_pos(pr.name, 12, 8);
+    lv_label_set_long_mode(pr.name, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(pr.name, 190);
+    pr.state = label(c, &inter_14, K_DIM);
+    pr.pct = label(c, &inter_32, K_FG);
+    lv_obj_set_pos(pr.pct, 12, 30);
+    pr.track = box(c, 12, 80, PR_TRACK_W, 14, K_TRACK, 3);
+    pr.fill = box(pr.track, 0, 0, 0, 14, K_ACCENT, 3);
+    pr.left = label(c, &inter_14, K_FG);
+    pr.done = label(c, &inter_14, K_FG);
+    pr.layer = label(c, &inter_14, K_DIM);
+    pr.nozzle = label(c, &inter_14, K_DIM);
+    pr.bed = label(c, &inter_14, K_DIM);
+    lv_obj_set_pos(pr.left, 12, 102);
+    lv_obj_set_pos(pr.layer, 12, 124);
+    lv_obj_set_pos(pr.nozzle, 12, 124);
+    pr.empty = label(s, &inter_18, K_DIM, "Printer offline");
+    lv_obj_align(pr.empty, LV_ALIGN_CENTER, 0, -6);
+}
+
+static bool printer_busy(const char *st) { return !strcmp(st, "RUNNING") || !strcmp(st, "PAUSE") || !strcmp(st, "PREPARE"); }
+
+static void update_printer(const Data &d, bool have) {
+    bool live = have && d.bm.has;
+    if (live) { lv_obj_remove_flag(pr.card, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(pr.empty, LV_OBJ_FLAG_HIDDEN); }
+    else {
+        lv_obj_add_flag(pr.card, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(pr.empty, LV_OBJ_FLAG_HIDDEN);
+        set_text(pr.empty, have ? "Printer offline" : "Waiting for data");
+        lv_obj_align(pr.empty, LV_ALIGN_CENTER, 0, -6);
+        return;
+    }
+    const Printer &p = d.bm;
+    char buf[48];
+    bool busy = printer_busy(p.state), finished = !strcmp(p.state, "FINISH"), failed = !strcmp(p.state, "FAILED");
+    const char *label_txt = !p.online ? "Offline" : !strcmp(p.state, "RUNNING") ? "Printing" : !strcmp(p.state, "PAUSE") ? "Paused" :
+                            !strcmp(p.state, "PREPARE") ? "Preparing" : finished ? "Finished" : failed ? "Failed" : "Idle";
+    uint32_t tint = !p.online ? K_DIM : failed ? K_BAD : finished ? K_GOOD : busy ? K_ACCENT : K_DIM;
+
+    set_text(pr.name, p.name[0] ? p.name : "Bambu printer");
+    set_text(pr.state, label_txt);
+    set_color(pr.state, tint);
+    lv_obj_update_layout(pr.state);
+    lv_obj_set_pos(pr.state, 304 - 14 - lv_obj_get_width(pr.state), 10);
+
+    int pct = finished ? 100 : (busy || failed) ? p.percent : 0;
+    snprintf(buf, sizeof(buf), "%d%%", pct);
+    set_text(pr.pct, buf);
+    set_color(pr.pct, busy || finished || failed ? K_FG : K_DIM);
+    lv_obj_set_width(pr.fill, pct * PR_TRACK_W / 100 > 0 ? max(pct * PR_TRACK_W / 100, 6) : 0);
+    gradient(pr.fill, failed ? K_BAD : finished ? K_GOOD : K_ACCENT);
+
+    if (busy && p.minutesLeft >= 0) {
+        char left[16];
+        fmt_short(left, sizeof(left), p.minutesLeft);
+        snprintf(buf, sizeof(buf), "%s left", left);
+        set_text(pr.left, buf);
+        uint32_t t = d.localTime + (millis() - d.receivedAt) / 1000 + p.minutesLeft * 60;
+        snprintf(buf, sizeof(buf), "Done %02u:%02u", (unsigned)((t / 3600) % 24), (unsigned)((t / 60) % 60));
+        set_text(pr.done, buf);
+    } else {
+        set_text(pr.left, finished ? "Print complete" : failed ? "Print stopped" : p.online ? "No job running" : "Cannot reach printer");
+        set_text(pr.done, "");
+    }
+    lv_obj_update_layout(pr.done);
+    lv_obj_set_pos(pr.done, 304 - 14 - lv_obj_get_width(pr.done), 102);
+
+    if (p.layers > 0) snprintf(buf, sizeof(buf), "Layer %d/%d", p.layer, p.layers);
+    else buf[0] = 0;
+    set_text(pr.layer, buf);
+    snprintf(buf, sizeof(buf), "Nozzle %.0f/%.0fC", p.nozzle, p.nozzleTarget);
+    set_text(pr.nozzle, buf);
+    snprintf(buf, sizeof(buf), "Bed %.0f/%.0fC", p.bed, p.bedTarget);
+    set_text(pr.bed, buf);
+    lv_obj_update_layout(pr.bed);
+    lv_obj_set_pos(pr.bed, 304 - 14 - lv_obj_get_width(pr.bed), 146);
+    lv_obj_set_pos(pr.nozzle, 12, 146);
+    lv_obj_set_pos(pr.layer, 12, 124);
+}
+
 // ---- Sprite player (ClaudePix 20x20 animations) -------------------------------
 
 struct Player {
@@ -578,8 +926,10 @@ static void build_alert() {
 }
 
 static void show_alert(const char *kind) {
-    bool codex = strcmp(kind, "codex") == 0;
-    set_text(alert_title, codex ? "Codex finished" : "Claude finished");
+    set_text(alert_title, !strcmp(kind, "codex") ? "Codex finished" : !strcmp(kind, "print") ? "Print finished" :
+                          !strcmp(kind, "printfail") ? "Print failed" : "Claude finished");
+    set_text(alert_sub, !strncmp(kind, "print", 5) ? "Tap to dismiss" : "Your turn. Tap to dismiss");
+    lv_obj_align(alert_sub, LV_ALIGN_TOP_MID, 0, 196);
     lv_obj_align(alert_title, LV_ALIGN_TOP_MID, 0, 164);
     if (current != S_ALERT) alertReturn = current;
     alertUntil = millis() + ALERT_MS;
@@ -735,6 +1085,8 @@ void ui_init() {
     }
     scr[S_AI] = make_screen(S_AI, "Claude");
     scr[S_COIN] = make_screen(S_COIN, "Coin");
+    scr[S_CAL] = make_screen(S_CAL, "Calendar");
+    scr[S_BAMBU] = make_screen(S_BAMBU, "Printer");
     scr[S_SPLASH] = make_screen(S_SPLASH, "");
     scr[S_SETTINGS] = make_screen(S_SETTINGS, "Settings");
     scr[S_ALERT] = lv_obj_create(nullptr);
@@ -746,6 +1098,8 @@ void ui_init() {
     lv_obj_add_event_cb(scr[S_ALERT], on_screen_tap, LV_EVENT_CLICKED, nullptr);
     build_ai();
     build_coin();
+    build_calendar();
+    build_printer();
     build_splash();
     build_settings();
     build_alert();
@@ -755,8 +1109,15 @@ void ui_init() {
 void ui_toggle_settings() { on_gear(nullptr); }
 
 void ui_next_screen() {
-    if (current == S_SETTINGS) show(previous);
-    else show((Screen)((current + 1) % CONTENT_SCREENS));
+    if (current == S_SETTINGS) { show(previous); return; }
+    Data d;
+    bool have = net_get(d);
+    int next = current;
+    for (int i = 0; i < CONTENT_SCREENS; i++) {   // skip module screens whose module is off
+        next = (next + 1) % CONTENT_SCREENS;
+        if (screen_visible((Screen)next, d, have)) break;
+    }
+    show((Screen)next);
 }
 
 void ui_draw_portal() {
@@ -792,6 +1153,16 @@ void ui_tick() {
             if (!alertInit) { lastAlert = d.alertId; alertInit = true; }   // no alert for a finish from before boot
             else if (d.alertId != lastAlert && d.alertId > 0) { lastAlert = d.alertId; show_alert(d.alertKind); }
         }
+        if (have && d.bm.has) {   // a print that was running has just ended
+            static bool bmInit = false, bmWasBusy = false;
+            bool busy = printer_busy(d.bm.state);
+            if (bmInit && bmWasBusy && !busy) {
+                if (!strcmp(d.bm.state, "FINISH")) show_alert("print");
+                else if (!strcmp(d.bm.state, "FAILED")) show_alert("printfail");
+            }
+            bmWasBusy = busy;
+            bmInit = true;
+        }
         if (current == S_ALERT) {
             player_tick(alertPlayer, now);
             if (now > alertUntil) dismiss_alert();
@@ -799,6 +1170,8 @@ void ui_tick() {
         switch (current) {
             case S_AI: update_ai(d, have); break;
             case S_COIN: update_coin(d, have); break;
+            case S_CAL: update_calendar(d, have); break;
+            case S_BAMBU: update_printer(d, have); break;
             case S_SPLASH: update_splash(d, have); break;
             case S_SETTINGS: update_settings(d, have); break;
             default: break;

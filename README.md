@@ -34,6 +34,8 @@ CoinGecko ───────────────────────�
 |---|---|
 | **Claude** or **AI usage** | Session (5 hour) and weekly (7 day) usage with bars, time to reset and a white marker for how far you are into each window. Pick **Claude only** (one wide card) or **Claude + Codex** (two cards) |
 | **Coin** | A table of 1 to 4 coins: symbol, price, 24h change. Default is BTC |
+| **Calendar** (module) | Date, lunar date, full moon and Tet countdown, weather, air quality |
+| **Printer** (module) | Bambu Lab print progress, time left, layer, temperatures, finished/failed alert |
 | **Splash** | An animated pixel creature that changes mood with your usage: relaxed, busy, startled when the session is nearly full, asleep with no data |
 | **Finished** | When a Claude Code or Codex turn ends, the board lights up with "Your turn". Tap to dismiss, or it closes by itself after 6 seconds. No hooks to set up, it is detected from the tools' local session logs |
 | **Settings** | Brightness, Display mode, Sound on/off, computer address, reset Wi-Fi setup |
@@ -116,7 +118,7 @@ Done. Move the board to your desk.
 
 ## Using it
 
-- **Tap anywhere** to switch screens: AI usage (or Claude), Coin, Splash.
+- **Tap anywhere** to switch screens: AI usage (or Claude), Coin, Calendar and Printer if you turned those modules on, then Splash.
 - **Tap the gear** (bottom right) for Settings, tap the X to leave. The **BOOT** button also switches screens.
 - **Settings**
   - *Brightness*: `-` and `+`.
@@ -142,7 +144,19 @@ The daemon reads `~/.config/clawticker/config` (created by `install.sh`, templat
 | `coins` | `bitcoin:BTC` | Up to 4 coins as `<coingecko-id>:<SYMBOL>`, comma separated. The id is the "API ID" on each coin's CoinGecko page, for example `bitcoin:BTC, ethereum:ETH, solana:SOL` |
 | `vs` | `usd` | Quote currency, any CoinGecko `vs_currency` (for example `eur`, `vnd`) |
 | `port` | `8787` | Port the board connects to. Restart the daemon after changing it, and update the board's setup |
+| `modules` | empty | Optional screens, comma separated: `calendar`, `bambu`. See [Optional modules](#optional-modules) |
 | `claude_config_dir` | empty | Which Claude Code account to show. Empty means your default account (`~/.claude`). To show another account point at its config dir, for example `~/.claude-work` |
+
+### Optional modules
+
+Two extra screens ship in the box and are off until you list them in `modules` (a module's screen only appears on the board while its module is on, and the dots at the bottom count only the screens you have). Details and the payload format are in [docs/modules.md](docs/modules.md).
+
+```
+modules = calendar,bambu
+```
+
+- **Calendar**: today's date, Vietnamese lunar date with can chi, days to the next full moon (rằm) and to Tet, current weather with a 2-day forecast, and air quality (US AQI). Weather and air quality come from Open-Meteo, no key needed. Set `calendar_lat`, `calendar_lon` and `calendar_place` for your city (default is Ho Chi Minh City).
+- **Printer**: live status of a Bambu Lab printer over your LAN, no Bambu account: job name, progress, time left and finish time, layer, nozzle and bed temperature. When a print ends, the board shows "Print finished" (or "Print failed") like it does for agents. Turn on LAN Only Mode on the printer and set `bambu_ip`, `bambu_serial` and `bambu_access_code` from the printer's screen. Restart the daemon after changing the `bambu_*` keys.
 
 **Several Claude accounts:** ClawTicker shows exactly one. It reads your default account unless you set `claude_config_dir`. It never picks another account by itself.
 

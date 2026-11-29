@@ -18,3 +18,21 @@ port = 8787
 # To show another one, point at its config dir, for example a work account:
 # claude_config_dir = ~/.claude-work
 claude_config_dir =
+
+# Optional screens, comma separated: calendar, bambu. A screen only appears on the board when its
+# module is listed here. Leave empty for the basic screens only.
+modules =
+
+# --- calendar module -------------------------------------------------------
+# Vietnamese lunar date, Full moon / Tet countdown, weather and air quality (Open-Meteo, no key needed).
+# Default location is Ho Chi Minh City. Find your coordinates on any map site.
+# calendar_lat = 10.78
+# calendar_lon = 106.70
+# calendar_place = HCMC
+
+# --- bambu module ----------------------------------------------------------
+# Live status of a Bambu Lab printer over your LAN (no Bambu account). Turn on LAN Only Mode (or
+# Developer Mode) on the printer, then copy these 3 values from its screen (Settings > WLAN / Network).
+# bambu_ip = 192.168.1.50
+# bambu_serial = 01P00A000000000
+# bambu_access_code = 12345678
