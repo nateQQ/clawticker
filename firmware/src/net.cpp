@@ -66,7 +66,7 @@ static void parse(const String &body) {
     if (!b.isNull()) {
         Printer &k = d.bm;
         k.has = true;
-        k.online = (b["ok"] | 0) != 0;
+        k.online = b["ok"] | false;
         strlcpy(k.state, b["st"] | "", sizeof(k.state));
         strlcpy(k.name, b["name"] | "", sizeof(k.name));
         k.percent = b["pct"] | 0;

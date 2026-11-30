@@ -594,7 +594,7 @@ static void build_calendar() {
     lv_obj_set_pos(cal.feels, 118, 21);
     lv_obj_set_pos(cal.range, 118, 40);
     for (int i = 0; i < 2; i++) {
-        cal.day[i] = wxIcon(w, 226 + i * 40, 6, 26);
+        cal.day[i] = wxIcon(w, 232 + i * 40, 6, 26);
         cal.dayTxt[i] = label(w, &inter_12, K_DIM);
     }
     cal.noWx = label(s, &inter_14, K_DIM, "No weather data yet");
@@ -663,7 +663,7 @@ static void update_calendar(const Data &d, bool have) {
             snprintf(buf, sizeof(buf), "%d/%d", c.days[i].hi, c.days[i].lo);
             set_text(cal.dayTxt[i], buf);
             lv_obj_update_layout(cal.dayTxt[i]);
-            lv_obj_set_pos(cal.dayTxt[i], 226 + i * 40 + 13 - lv_obj_get_width(cal.dayTxt[i]) / 2, 36);
+            lv_obj_set_pos(cal.dayTxt[i], 232 + i * 40 + 13 - lv_obj_get_width(cal.dayTxt[i]) / 2, 36);
         }
     } else {
         lv_obj_add_flag(cal.wxCard, LV_OBJ_FLAG_HIDDEN);
@@ -718,17 +718,17 @@ static void build_printer() {
     lv_obj_set_width(pr.name, 190);
     pr.state = label(c, &inter_14, K_DIM);
     pr.pct = label(c, &inter_32, K_FG);
-    lv_obj_set_pos(pr.pct, 12, 30);
-    pr.track = box(c, 12, 80, PR_TRACK_W, 14, K_TRACK, 3);
+    lv_obj_set_pos(pr.pct, 12, 26);
+    pr.track = box(c, 12, 70, PR_TRACK_W, 14, K_TRACK, 3);
     pr.fill = box(pr.track, 0, 0, 0, 14, K_ACCENT, 3);
     pr.left = label(c, &inter_14, K_FG);
     pr.done = label(c, &inter_14, K_FG);
     pr.layer = label(c, &inter_14, K_DIM);
     pr.nozzle = label(c, &inter_14, K_DIM);
     pr.bed = label(c, &inter_14, K_DIM);
-    lv_obj_set_pos(pr.left, 12, 102);
-    lv_obj_set_pos(pr.layer, 12, 124);
-    lv_obj_set_pos(pr.nozzle, 12, 124);
+    lv_obj_set_pos(pr.left, 12, 92);
+    lv_obj_set_pos(pr.layer, 12, 112);
+    lv_obj_set_pos(pr.nozzle, 12, 132);
     pr.empty = label(s, &inter_18, K_DIM, "Printer offline");
     lv_obj_align(pr.empty, LV_ALIGN_CENTER, 0, -6);
 }
@@ -778,7 +778,7 @@ static void update_printer(const Data &d, bool have) {
         set_text(pr.done, "");
     }
     lv_obj_update_layout(pr.done);
-    lv_obj_set_pos(pr.done, 304 - 14 - lv_obj_get_width(pr.done), 102);
+    lv_obj_set_pos(pr.done, 304 - 14 - lv_obj_get_width(pr.done), 92);
 
     if (p.layers > 0) snprintf(buf, sizeof(buf), "Layer %d/%d", p.layer, p.layers);
     else buf[0] = 0;
@@ -788,9 +788,7 @@ static void update_printer(const Data &d, bool have) {
     snprintf(buf, sizeof(buf), "Bed %.0f/%.0fC", p.bed, p.bedTarget);
     set_text(pr.bed, buf);
     lv_obj_update_layout(pr.bed);
-    lv_obj_set_pos(pr.bed, 304 - 14 - lv_obj_get_width(pr.bed), 146);
-    lv_obj_set_pos(pr.nozzle, 12, 146);
-    lv_obj_set_pos(pr.layer, 12, 124);
+    lv_obj_set_pos(pr.bed, 304 - 14 - lv_obj_get_width(pr.bed), 132);
 }
 
 // ---- Sprite player (ClaudePix 20x20 animations) -------------------------------

@@ -46,6 +46,13 @@ CoinGecko ───────────────────────�
   <img src="docs/screenshots/settings.png" width="240" alt="Settings">
 </p>
 
+Optional modules:
+
+<p>
+  <img src="docs/screenshots/calendar.png" width="320" alt="Calendar module">
+  <img src="docs/screenshots/printer.png" width="320" alt="Printer module">
+</p>
+
 Other touches: a footer with rotating status words, and a custom logo you can upload from your phone during setup. No cloud account or app is needed.
 
 ## What you need
