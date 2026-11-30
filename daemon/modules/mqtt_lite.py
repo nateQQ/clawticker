@@ -94,7 +94,9 @@ class Client:
         self.send(connect_packet(self.client_id, self.user, self.password, self.keepalive))
         kind, _f, body = self._read_packet()
         if kind != 2 or len(body) < 2 or body[1] != 0:
-            raise ConnectionError(f"connection refused (code {body[1] if len(body) > 1 else '?'})")
+            code = body[1] if len(body) > 1 else -1
+            hint = {4: "bad user or password", 5: "not authorised, check the access code"}.get(code, "")
+            raise ConnectionError(f"connection refused (code {code}{', ' + hint if hint else ''})")
         self.sock.settimeout(self.keepalive * 2)   # a stalled read mid-packet means a dead link
 
     def subscribe(self, topic):
