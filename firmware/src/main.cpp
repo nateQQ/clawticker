@@ -11,14 +11,17 @@ static const uint32_t RESET_HOLD_MS = 5000;   // hold BOOT to erase Wi-Fi setup
 static const uint32_t SHORT_PRESS_MS = 800;   // BOOT short press = next screen
 
 // Serial setup, for when the phone portal is not convenient:
-//   status | wifi <ssid>|<password> | host <ip> | port <n> | reset
+//   status | wifi <ssid>|<password> | host <ip>|auto | port <n> | reset
 static uint32_t perfGap = 0, perfTick = 0;   // worst-case timings since the last `perf`
 
 static void handle_command(String line) {
     line.trim();
     if (line == "status") {
-        Serial.printf("ssid=%s host=%s:%u wifi=%s ip=%s age=%lums up=%lus reset=%d heap=%u\n", cfg.ssid.c_str(), cfg.host.c_str(),
-                      cfg.port, net_wifi_connected() ? "up" : "down", WiFi.localIP().toString().c_str(),
+        String th;
+        uint16_t tp = 0;
+        bool known = net_target(th, tp);
+        Serial.printf("ssid=%s host=%s:%u%s wifi=%s ip=%s age=%lums up=%lus reset=%d heap=%u\n", cfg.ssid.c_str(), known ? th.c_str() : "?",
+                      tp, cfg.host.length() ? "" : " (auto)", net_wifi_connected() ? "up" : "down", WiFi.localIP().toString().c_str(),
                       (unsigned long)net_age_ms(), (unsigned long)(millis() / 1000), (int)esp_reset_reason(), ESP.getFreeHeap());
     } else if (line.startsWith("wifi ")) {
         String rest = line.substring(5);
@@ -27,9 +30,10 @@ static void handle_command(String line) {
         cfg.pass = bar < 0 ? "" : rest.substring(bar + 1);
         settings_save();
         Serial.println("saved, send `reset` to apply");
-    } else if (line.startsWith("host ")) {
-        cfg.host = line.substring(5);
+    } else if (line.startsWith("host")) {   // `host <ip>` pins an address, `host auto` goes back to finding it
+        cfg.host = line.length() > 5 ? line.substring(5) : "";
         cfg.host.trim();
+        if (cfg.host == "auto") cfg.host = "";
         settings_save();
         Serial.println("saved, send `reset` to apply");
     } else if (line.startsWith("port ")) {
@@ -70,7 +74,7 @@ static void handle_command(String line) {
     } else if (line == "reset") {
         ESP.restart();
     } else if (line.length()) {
-        Serial.println("commands: status | wifi <ssid>|<password> | host <ip> | port <n> | sound on|off|vol <0-100>|test [boot|done|tone] | reset");
+        Serial.println("commands: status | wifi <ssid>|<password> | host <ip>|auto | port <n> | sound on|off|vol <0-100>|test [boot|done|tone] | reset");
     }
 }
 

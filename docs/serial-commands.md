@@ -4,9 +4,10 @@ Connect with any serial monitor at **115200 baud** (for example `pio device moni
 
 | Command | What it does |
 |---|---|
-| `status` | Wi-Fi name, computer address, Wi-Fi state, board IP, seconds since the last good poll, uptime, last reset reason code and free heap |
+| `status` | Wi-Fi name, computer address (`(auto)` when found by broadcast), Wi-Fi state, board IP, seconds since the last good poll, uptime, last reset reason code and free heap |
 | `wifi <ssid>\|<password>` | Save Wi-Fi credentials (a vertical bar separates them). Then `reset` |
-| `host <ip>` | Save the computer address. Then `reset` |
+| `host <ip>` | Pin the computer address instead of finding it automatically. Then `reset` |
+| `host auto` | Go back to finding the computer automatically. Then `reset` |
 | `port <n>` | Save the daemon port. Then `reset` |
 | `reset` | Restart the board |
 | `portal` | Open the setup page on the board's own address without erasing anything. Saving restarts the board |

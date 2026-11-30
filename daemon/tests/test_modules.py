@@ -9,6 +9,7 @@ import modules  # noqa: E402
 from modules import bambu, mqtt_lite  # noqa: E402
 from modules import calendar as cal  # noqa: E402
 import clawticker_daemon as d  # noqa: E402
+import discovery  # noqa: E402
 
 
 class Enabled(unittest.TestCase):
@@ -101,6 +102,27 @@ class MqttPackets(unittest.TestCase):
     def test_parse_publish_skips_packet_id_for_qos1(self):
         body = b"\x00\x01t" + b"\x00\x07" + b"data"
         self.assertEqual(mqtt_lite.parse_publish(0b0010, body), ("t", b"data"))
+
+
+class Discovery(unittest.TestCase):
+    def test_reply(self):
+        self.assertEqual(discovery.reply_for(b"CLAWTICKER?", 8799), b"CLAWTICKER 1 8799")
+        self.assertEqual(discovery.reply_for(b"CLAWTICKER?\n", 8787), b"CLAWTICKER 1 8787")
+        self.assertIsNone(discovery.reply_for(b"hello", 8787))
+
+    def test_over_udp(self):
+        import socket, threading
+        srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        srv.close()
+        threading.Thread(target=discovery.serve, args=(8799, ("127.0.0.1", port)), daemon=True).start()
+        import time
+        time.sleep(0.2)
+        c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        c.settimeout(2)
+        c.sendto(b"CLAWTICKER?", ("127.0.0.1", port))
+        self.assertEqual(c.recvfrom(64)[0], b"CLAWTICKER 1 8799")
 
 
 if __name__ == "__main__":

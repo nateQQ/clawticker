@@ -36,7 +36,7 @@ void settings_clear_wifi() {
     settings_save();
 }
 
-bool settings_has_wifi() { return cfg.ssid.length() > 0 && cfg.host.length() > 0; }
+bool settings_has_wifi() { return cfg.ssid.length() > 0; }   // the computer address is optional (auto-discovery)
 
 bool settings_load_logo(uint8_t *out) {
     prefs.begin("clawticker", true);

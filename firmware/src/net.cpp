@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
+#include <WiFiUdp.h>
 
 static Data latest;
 static TaskHandle_t pollTask = nullptr;
@@ -89,19 +90,65 @@ static void parse(const String &body) {
 
 static uint32_t pollMax = 0;
 
-static void poll_once() {
+// ---- finding the computer ---------------------------------------------------
+// With no address saved (auto mode) the board broadcasts "CLAWTICKER?" on UDP 8788 and the daemon
+// answers "CLAWTICKER 1 <http port>"; the sender address of the answer is the computer's address.
+static const uint16_t DISCOVERY_PORT = 8788;
+static volatile uint32_t foundIp = 0;     // 0 = not found yet (auto mode)
+static volatile uint16_t foundPort = 0;
+
+static bool discover() {
+    WiFiUDP udp;
+    if (!udp.begin(DISCOVERY_PORT + 1)) return false;
+    bool ok = false;
+    for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+        udp.beginPacket(WiFi.broadcastIP(), DISCOVERY_PORT);
+        udp.print("CLAWTICKER?");
+        udp.endPacket();
+        for (uint32_t t0 = millis(); millis() - t0 < 700 && !ok;) {
+            int n = udp.parsePacket();
+            if (n <= 0) { delay(20); continue; }
+            char buf[40] = {0};
+            udp.read(buf, min(n, (int)sizeof(buf) - 1));
+            int version = 0, port = 0;
+            if (sscanf(buf, "CLAWTICKER %d %d", &version, &port) == 2 && version == 1 && port > 0 && port < 65536) {
+                foundPort = port;
+                foundIp = (uint32_t)udp.remoteIP();
+                ok = true;
+            }
+        }
+    }
+    udp.stop();
+    if (ok) Serial.printf("found computer %s:%u\n", IPAddress(foundIp).toString().c_str(), foundPort);
+    return ok;
+}
+
+bool net_target(String &host, uint16_t &port) {
+    if (cfg.host.length()) { host = cfg.host; port = cfg.port; return true; }
+    if (!foundIp) return false;
+    host = IPAddress(foundIp).toString();
+    port = foundPort;
+    return true;
+}
+
+static bool poll_once() {
     uint32_t started = millis();
+    String host;
+    uint16_t port;
+    if (!net_target(host, port)) return false;
     HTTPClient http;
     http.setConnectTimeout(2000);
     http.setTimeout(3000);
-    String url = "http://" + cfg.host + ":" + String(cfg.port) + "/payload";
+    String url = "http://" + host + ":" + String(port) + "/payload";
     if (cfg.display < 2) url += cfg.display ? "?display=multi" : "?display=claude";
-    if (!http.begin(url)) return;
+    if (!http.begin(url)) return false;
     int code = http.GET();
-    if (code == 200) parse(http.getString());
+    bool ok = code == 200;
+    if (ok) parse(http.getString());
     else Serial.printf("poll %s -> HTTP %d (%s)\n", url.c_str(), code, HTTPClient::errorToString(code).c_str());
     http.end();
     pollMax = max(pollMax, (uint32_t)(millis() - started));
+    return ok;
 }
 
 static void task(void *) {
@@ -109,8 +156,16 @@ static void task(void *) {
     WiFi.setAutoReconnect(true);
     WiFi.setSleep(false);   // modem sleep adds latency spikes to every poll
     WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    int failures = 0;
     for (;;) {
-        if (WiFi.status() == WL_CONNECTED) poll_once();
+        if (WiFi.status() == WL_CONNECTED) {
+            bool autoMode = cfg.host.length() == 0;
+            if (autoMode && (!foundIp || failures >= 3)) {   // never found, or the computer moved: ask again
+                if (discover()) failures = 0;
+            }
+            if (poll_once()) failures = 0;
+            else if (failures < 100) failures++;
+        }
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(POLL_MS));   // sleeps, or wakes early on net_poll_now()
     }
 }

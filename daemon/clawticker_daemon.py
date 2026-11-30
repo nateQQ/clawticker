@@ -19,6 +19,7 @@ import codex_usage   # noqa: E402
 import coins as coins_mod  # noqa: E402
 import agent_events  # noqa: E402
 import modules  # noqa: E402
+import discovery  # noqa: E402
 
 CONFIG_PATH = os.path.expanduser(os.environ.get("CLAWTICKER_CONFIG", "~/.config/clawticker/config"))
 DEFAULTS = {
@@ -166,6 +167,7 @@ def main():
     cfg = read_config()
     state = State()
     start_workers(state)
+    discovery.start(int(cfg["port"]))   # the board finds us by broadcast, no IP to type
     server = ThreadingHTTPServer(("0.0.0.0", int(cfg["port"])), make_handler(state))
     print(f"ClawTicker daemon on port {cfg['port']} (display={cfg['display']})", flush=True)
     server.serve_forever()

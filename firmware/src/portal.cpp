@@ -16,9 +16,9 @@ canvas{background:#000;border:1px solid #888;width:64px;height:64px;image-render
 <h2>ClawTicker setup</h2><form method=post action=/save>
 <label>Wi-Fi network</label><input name=ssid list=nets value="%SSID%" required autocomplete=off><datalist id=nets>%NETS%</datalist>
 <label>Wi-Fi password</label><input name=pass type=password>
-<label>Computer address</label><input name=host value="%HOST%" placeholder="192.168.1.20" required>
-<small>The IP address printed by the installer on the computer running the daemon.</small>
-<label>Port</label><input name=port value="%PORT%" inputmode=numeric>
+<label>Computer address (optional)</label><input name=host value="%HOST%" placeholder="leave empty to find it automatically">
+<small>Normally leave this empty: the board finds the computer running the daemon by itself. Fill it in (IP address from the installer) only if the computer is on another network or finding fails.</small>
+<label>Port (only with an address)</label><input name=port value="%PORT%" inputmode=numeric>
 <label>Logo (optional)</label>
 <input type=file id=file accept="image/*"><small>Shown top left. Any photo or image, cropped to a square.</small>
 <label class=row><input type=checkbox id=round checked>Round</label>

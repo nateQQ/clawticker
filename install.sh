@@ -95,7 +95,8 @@ echo
 if [ "$MODE" = "install" ]; then echo "ClawTicker daemon is running and will start at login."; else echo "Service files written, nothing started (--no-start)."; fi
 echo "Config: $CONF"
 echo
-echo "On the board's setup page, enter:"
+echo "On the board's setup page, enter your Wi-Fi and leave the computer address empty: the board finds"
+echo "this computer by itself. Only if that fails, enter:"
 echo "  Computer address: ${IP:-?}"
 echo "  Port:             $PORT"
 echo "(If that address is wrong, find yours with 'ipconfig getifaddr en0' on macOS or 'hostname -I' on Linux.)"

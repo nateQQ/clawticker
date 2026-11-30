@@ -361,7 +361,12 @@ static void update_ai(const Data &d, bool have) {
         lv_obj_remove_flag(waiting_box, LV_OBJ_FLAG_HIDDEN);
         char buf[96];
         if (!net_wifi_connected()) snprintf(buf, sizeof(buf), "Joining Wi-Fi %s", cfg.ssid.c_str());
-        else snprintf(buf, sizeof(buf), "Cannot reach %s:%u\nIs the daemon running on your computer?", cfg.host.c_str(), cfg.port);
+        else {
+            String host;
+            uint16_t port;
+            if (net_target(host, port)) snprintf(buf, sizeof(buf), "Cannot reach %s:%u\nIs the daemon running on your computer?", host.c_str(), port);
+            else snprintf(buf, sizeof(buf), "Looking for your computer...\nIs the daemon running on it?");
+        }
         set_text(waiting_title, have ? "Connection lost" : "Waiting for data");
         lv_obj_align(waiting_title, LV_ALIGN_TOP_MID, 0, 40);
         set_text(waiting_hint, buf);
@@ -1032,7 +1037,10 @@ static void update_settings(const Data &d, bool have) {
     lv_obj_center(display_val);
     set_text(sound_val, cfg.sound ? "On" : "Off");
     lv_obj_center(sound_val);
-    snprintf(buf, sizeof(buf), "%s:%u", cfg.host.c_str(), cfg.port);
+    String host;
+    uint16_t port;
+    if (net_target(host, port)) snprintf(buf, sizeof(buf), "%s:%u", host.c_str(), port);
+    else snprintf(buf, sizeof(buf), "Searching...");
     set_text(host_val, buf);
     lv_obj_center(host_val);
     set_text(reset_lbl, millis() < confirmResetUntil ? "Tap again" : "Reset setup");
@@ -1131,7 +1139,7 @@ void ui_draw_portal() {
     lv_obj_set_pos(l, 16, 80);
     l = label(s, &inter_14, K_DIM, "2. A setup page opens. If not, browse to\n    192.168.4.1");
     lv_obj_set_pos(l, 16, 134);
-    l = label(s, &inter_14, K_DIM, "3. Enter your Wi-Fi and your computer's IP");
+    l = label(s, &inter_14, K_DIM, "3. Enter your Wi-Fi password and save");
     lv_obj_set_pos(l, 16, 188);
     lv_screen_load(s);
     for (int i = 0; i < 5; i++) { lv_timer_handler(); delay(20); }

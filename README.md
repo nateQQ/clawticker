@@ -90,7 +90,7 @@ cd clawticker
 ./install.sh
 ```
 
-It asks what the screen should show (Claude only, or Claude + Codex), starts the daemon at login, and prints the **computer address** and **port** you will need in step 4, for example `192.168.1.20` and `8787`. On macOS click **Allow** if asked whether `python3` may accept incoming connections.
+It asks what the screen should show (Claude only, or Claude + Codex), starts the daemon at login, and prints the computer's address and port. You normally do not need them: the board finds the computer by itself (see step 4). On macOS click **Allow** if asked whether `python3` may accept incoming connections.
 
 Check it works:
 
@@ -117,7 +117,7 @@ On first boot the screen shows **Setup**.
 
 1. On your phone or laptop join the Wi-Fi network **ClawTicker-Setup** (no password).
 2. A setup page opens by itself. If it does not, open <http://192.168.4.1> in a browser.
-3. Choose your home Wi-Fi, type its password, then enter the **computer address** and **port** from step 2.
+3. Choose your home Wi-Fi and type its password. **Leave the computer address empty**: the board finds the computer running the daemon on its own, and finds it again if its address changes. Only fill in the address and port printed by the installer if the board and the computer are on different networks or finding fails.
 4. Optional: choose an image for the **logo** shown top left. It is cropped to a square and shrunk to 32x32 in your browser, with a preview. Tick "Round" for a circle, or "Use the default logo" to go back.
 5. Tap **Save and restart**. The board reboots and starts showing data within a few seconds.
 
@@ -131,7 +131,7 @@ Done. Move the board to your desk.
   - *Brightness*: `-` and `+`.
   - *Display*: tap to switch between **Claude only** and **Claude + Codex**. The board remembers it.
   - *Sound*: tap to turn the start-up sound and the "agent finished" sound on or off. Needs a small speaker on the board's 2-pin speaker port. Volume is set over serial (`sound vol 0-100`).
-  - *Computer*: shows the address the board polls.
+  - *Computer*: shows the address the board polls (found automatically, or the one you typed). Shows *Searching...* while it looks.
   - *Reset setup*: tap twice to erase Wi-Fi and computer settings and open the setup page again. Your logo is kept.
 - **Hold BOOT for 5 seconds** at any time to erase Wi-Fi settings, for example if you moved house or the touch screen is not responding.
 - **Reading the usage card:** the big number is the share of the window used, the grey time on the right is how long until it resets. The white tick on the bar shows how far through the window you are right now, so a bar ahead of the tick means you are using it faster than the window refills. Bars turn amber at 60 percent and red at 85 percent.
@@ -139,7 +139,7 @@ Done. Move the board to your desk.
 
 ### Windows (experimental)
 
-Flashing works the same with PlatformIO. The daemon is plain Python, so run `python daemon\clawticker_daemon.py` from a terminal and enter your PC's IP address on the setup page. There is no installer or autostart for Windows yet, and it has not been tested.
+Flashing works the same with PlatformIO. The daemon is plain Python, so run `python daemon\clawticker_daemon.py` from a terminal and enter your PC's IP address on the setup page (automatic finding works on Windows too once the daemon runs, if the firewall allows UDP 8788). There is no installer or autostart for Windows yet, and it has not been tested.
 
 ## Configuration
 
@@ -150,7 +150,7 @@ The daemon reads `~/.config/clawticker/config` (created by `install.sh`, templat
 | `display` | `claude` | `claude` or `multi`. The default shown by a fresh board. The board's own Settings > Display choice wins once set |
 | `coins` | `bitcoin:BTC` | Up to 4 coins as `<coingecko-id>:<SYMBOL>`, comma separated. The id is the "API ID" on each coin's CoinGecko page, for example `bitcoin:BTC, ethereum:ETH, solana:SOL` |
 | `vs` | `usd` | Quote currency, any CoinGecko `vs_currency` (for example `eur`, `vnd`) |
-| `port` | `8787` | Port the board connects to. Restart the daemon after changing it, and update the board's setup |
+| `port` | `8787` | Port of the daemon. Restart the daemon after changing it. A board in automatic mode learns the new port by itself, a board with a typed address needs its setup updated |
 | `modules` | empty | Optional screens, comma separated: `calendar`, `bambu`. See [Optional modules](#optional-modules) |
 | `claude_config_dir` | empty | Which Claude Code account to show. Empty means your default account (`~/.claude`). To show another account point at its config dir, for example `~/.claude-work` |
 
@@ -193,7 +193,7 @@ This removes the login service but keeps `~/.config/clawticker/config`. Delete t
 
 | Symptom | What to try |
 |---|---|
-| Board says **Waiting for data** or **Cannot reach ...** | Is the daemon running? `curl http://localhost:8787/payload` on your computer. Is the board on the same Wi-Fi as the computer? Is the address right (Settings > Computer)? A VPN or a "guest" Wi-Fi with client isolation blocks it |
+| Board says **Waiting for data** or **Cannot reach ...** | Is the daemon running? `curl http://localhost:8787/payload` on your computer. Is the board on the same Wi-Fi as the computer? Does Settings > Computer show an address? If it says *Searching...* the board cannot hear the computer: check the daemon runs, that the network allows broadcast (some routers and guest networks block it) and that nothing blocks UDP 8788, or type the address in the setup page instead. A VPN or a "guest" Wi-Fi with client isolation blocks it |
 | macOS asked about incoming connections and I clicked Deny | System Settings > Network > Firewall > Options, allow `python3`, or turn the firewall exceptions off for it |
 | Claude card shows `--` or **not detected** | Log in to Claude Code on the computer, then wait up to 2 minutes. On macOS the login is in the Keychain: you may be asked to allow `security` or Python to read it |
 | Wrong Claude account | Set `claude_config_dir` in the config, see [Configuration](#configuration) |
